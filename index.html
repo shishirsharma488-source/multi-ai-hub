@@ -85,6 +85,11 @@
   .wstatus{font-size:12px;color:var(--muted)}
   .iconbtn{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;
     padding:6px 10px;cursor:pointer;font-size:13px}
+  .keyrow{display:flex;gap:6px;margin-top:10px}
+  .keyrow input{flex:1;min-width:0;padding:8px 10px;font-size:13px;border-radius:8px}
+  .keyrow button{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;border:0;
+    padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;flex:none}
+  .keyhint{color:var(--muted);font-size:11px;margin-top:6px;line-height:1.4}
   footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px;line-height:1.6}
 </style>
 </head>
@@ -228,14 +233,9 @@
       Get free keys: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">Gemini</a> ·
       <a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="color:var(--accent)">Groq</a> ·
       <a href="https://openrouter.ai/keys" target="_blank" rel="noopener" style="color:var(--accent)">OpenRouter</a></p>
-      <div class="cols">
-        <div><label>Gemini API key (free)</label><input id="key-gemini" type="password" placeholder="AIza…"></div>
-        <div><label>Groq API key (free)</label><input id="key-groq" type="password" placeholder="gsk_…"></div>
-        <div><label>OpenRouter API key (free models)</label><input id="key-openrouter" type="password" placeholder="sk-or-…"></div>
-        <div><label>OpenAI API key (paid, optional)</label><input id="key-openai" type="password" placeholder="sk-…"></div>
-        <div><label>Anthropic Claude API key (paid, optional)</label><input id="key-anthropic" type="password" placeholder="sk-ant-…"></div>
-      </div>
-      <button class="go" id="saveDirect" style="padding:10px 20px;font-size:14px">Save my keys &amp; connect</button>
+      <p class="hint">👆 Add each key on that AI's own card at the top of the page —
+      paste it under the AI's name and press <b>Save</b>. Saving a key switches to direct mode automatically.</p>
+      <button class="go" id="saveDirect" style="padding:10px 20px;font-size:14px">Use direct mode</button>
     </details>
   </div>
 
@@ -340,7 +340,7 @@ async function directApi(path, opts){
     if (body.allow_paid) order = order.concat(
       ["openai","anthropic"].filter(n => (directKeys()[n]||"").trim()));
     if (!order.length)
-      throw new Error("No AI key saved yet. Open ⚙️ Connection settings, paste a free Gemini / Groq / OpenRouter key, and press Save my keys.");
+      throw new Error("No AI key saved yet. Paste a free key on the Gemini / Groq / OpenRouter card at the top and press Save.");
     const errors = [];
     for (const name of order){
       try{
@@ -355,7 +355,7 @@ async function directApi(path, opts){
   if (path === "/api/compare"){
     let wanted = body.providers && body.providers.length ? body.providers
       : DIRECT_AUTO.filter(n => (directKeys()[n]||"").trim());
-    if (!wanted.length) throw new Error("No AI key saved yet — add a free key in ⚙️ Connection settings.");
+    if (!wanted.length) throw new Error("No AI key saved yet — paste a free key on an AI card at the top and press Save.");
     const parts = await Promise.all(wanted.slice(0,6).map(async name => {
       try{
         const a = await directAsk(name, body.prompt, body.system||"", "");
@@ -387,6 +387,8 @@ async function loadProviders(){
     providers = data.providers;
     const on = providers.filter(p => p.connected);
     setStatus(true, on.length + " AI(s) connected · " + (isDirect() ? "direct browser mode" : store.url));
+    const DIRECT_KEY_PROVIDERS = ["gemini","groq","openrouter","openai","anthropic"];
+    const savedKeys = directKeys();
     $("providers").innerHTML = providers.map(p => `
       <div class="prov">
         <div class="name">${p.label}</div>
@@ -395,7 +397,31 @@ async function loadProviders(){
           <span class="badge ${p.free ? "free" : "paid"}">${p.free ? "FREE" : "PAID"}</span>
           <span class="badge ${p.connected ? "on" : ""}">${p.connected ? "● connected" : "○ no key"}</span>
         </div>
+        ${DIRECT_KEY_PROVIDERS.includes(p.name) ? `
+        <div class="keyrow">
+          <input type="password" id="card-key-${p.name}" placeholder="Paste ${p.label} API key"
+                 value="${(savedKeys[p.name] || "").replace(/"/g, "&quot;")}" autocomplete="off">
+          <button data-save-key="${p.name}">Save</button>
+        </div>
+        <div class="keyhint">${savedKeys[p.name] ? "🔑 Key saved in this browser" : "Your key stays in this browser only"}</div>`
+        : `<div class="keyhint">Connect via your own Multi-AI server (.env)</div>`}
       </div>`).join("");
+    document.querySelectorAll("[data-save-key]").forEach(btn => {
+      btn.onclick = () => {
+        const name = btn.dataset.saveKey;
+        const keys = directKeys();
+        const value = $("card-key-" + name).value.trim();
+        if (value) keys[name] = value; else delete keys[name];
+        localStorage.setItem("mah_keys", JSON.stringify(keys));
+        localStorage.setItem("mah_mode", "direct");
+        $("directMode").checked = true;
+        loadProviders();
+      };
+      const input = $("card-key-" + btn.dataset.saveKey);
+      if (input) input.addEventListener("keydown", e => {
+        if (e.key === "Enter") btn.click();
+      });
+    });
     $("provider").innerHTML =
       `<option value="auto">✨ Auto — free first, auto-fallback</option>` +
       providers.map(p => `<option value="${p.name}" ${p.connected ? "" : "disabled"}>
@@ -752,13 +778,9 @@ $("wfDownload").onclick = () => {
 })();
 
 $("saveDirect").onclick = () => {
-  const keys = {};
-  ["gemini","groq","openrouter","openai","anthropic"].forEach(n => {
-    const v = $("key-"+n).value.trim(); if (v) keys[n] = v;
-  });
-  localStorage.setItem("mah_keys", JSON.stringify(keys));
   localStorage.setItem("mah_mode", $("directMode").checked ? "direct" : "server");
   loadProviders();
+  window.scrollTo({top: 0, behavior: "smooth"});
 };
 $("directMode").onchange = () => {
   localStorage.setItem("mah_mode", $("directMode").checked ? "direct" : "server");
@@ -767,10 +789,7 @@ $("directMode").onchange = () => {
 (function initDirect(){
   $("directMode").checked = isDirect();
   const keys = directKeys();
-  ["gemini","groq","openrouter","openai","anthropic"].forEach(n => {
-    if (keys[n]) $("key-"+n).value = keys[n];
-  });
-  if (isDirect() && !Object.keys(keys).length) $("settingsBox").open = true;
+  if (isDirect() && !Object.keys(keys).length) $("settingsBox").open = false;
 })();
 $("serverUrl").value = store.url;
 $("token").value = store.token;
