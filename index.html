@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-AI Hub — many AIs, one place</title>
+<meta name="description" content="Connect Gemini, Groq, OpenRouter and more AIs into one place. Chat with free-first auto-routing, compare AIs side by side, and run an AI team workflow: coordinator, script, storyboard, voice, video prompts, captions. Bring your own free API key — it stays in your browser.">
+<meta property="og:title" content="Multi-AI Hub — many AIs, one place">
+<meta property="og:description" content="One website for many AIs: auto-routing chat, AI battle compare, live flow chart, and an AI team workflow for video generation.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+<style>
+  :root{--bg:#0b1020;--card:#141b33;--card2:#1a2342;--line:#28335c;--text:#eef1ff;
+        --muted:#9aa6cc;--accent:#6c8cff;--accent2:#9b6cff;--ok:#3ddc97;--bad:#ff7a7a;--warn:#ffc857}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(1000px 500px at 80% -10%,#2a2a6b 0,transparent 60%),
+               radial-gradient(800px 400px at 0 0,#123a5c 0,transparent 55%),var(--bg);color:var(--text)}
+  .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:10px 0 18px}
+  h1{font-size:28px;margin:0;background:linear-gradient(90deg,var(--accent),var(--accent2));
+     -webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);margin-top:4px;font-size:14px}
+  .pill{display:inline-flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);
+        padding:8px 14px;border-radius:999px;font-size:13px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--warn)}
+  .dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:14px 0 22px}
+  .prov{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .prov .name{font-weight:700} .prov .model{color:var(--muted);font-size:12px;margin-top:3px;word-break:break-all}
+  .badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .badge.free{color:var(--ok);border-color:#1f5c40} .badge.paid{color:var(--warn);border-color:#5c4a1f}
+  .badge.on{color:#06281a;background:var(--ok);border-color:var(--ok);font-weight:700}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tab{background:transparent;color:var(--muted);border:1px solid var(--line);padding:9px 18px;
+       border-radius:999px;cursor:pointer;font-size:15px}
+  .tab.active{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;border-color:transparent;font-weight:700}
+  label{font-size:13px;color:var(--muted);display:block;margin:10px 0 5px}
+  textarea,input,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:11px 12px;font-size:15px;font-family:inherit}
+  textarea{min-height:110px;resize:vertical}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px} @media(max-width:640px){.cols{grid-template-columns:1fr}}
+  button.go{margin-top:14px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;border:0;
+    padding:13px 26px;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer}
+  button.go:disabled{opacity:.55;cursor:wait}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);padding:8px 14px;
+    border-radius:10px;cursor:pointer;font-size:13px}
+  .answer{margin-top:16px;background:var(--card2);border:1px solid var(--line);border-radius:12px;
+    padding:16px;white-space:pre-wrap;line-height:1.55;display:none}
+  .answer.show{display:block} .answer.err{border-color:#6b2a2a;color:#ffd7d7}
+  .checks{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .check{display:inline-flex;gap:7px;align-items:center;background:var(--card2);border:1px solid var(--line);
+    padding:8px 12px;border-radius:999px;font-size:14px;cursor:pointer}
+  .check input{width:auto} details{margin-top:6px} summary{color:var(--muted);cursor:pointer;font-size:14px}
+  .hint{color:var(--muted);font-size:13px;line-height:1.5} code{background:#0d1430;padding:1px 6px;border-radius:6px}
+
+  .flow{display:flex;flex-direction:column;align-items:center;gap:0;margin:6px 0 4px}
+  .fnode{background:var(--card2);border:2px solid var(--line);border-radius:14px;padding:12px 18px;
+    text-align:center;cursor:pointer;transition:all .35s;max-width:560px;width:100%}
+  .fnode .t{font-weight:700;font-size:16px}.fnode .d{color:var(--muted);font-size:13px;margin-top:3px;line-height:1.45}
+  .fnode.active{border-color:var(--accent);box-shadow:0 0 0 4px rgba(108,140,255,.18),0 0 24px rgba(108,140,255,.35);transform:scale(1.02)}
+  .fnode.done{border-color:var(--ok)} .fnode.error{border-color:var(--bad);box-shadow:0 0 18px rgba(255,122,122,.3)}
+  .farrow{color:var(--accent);font-size:20px;line-height:1.25;animation:fpulse 1.2s infinite}
+  @keyframes fpulse{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:1;transform:translateY(3px)}}
+  .fchips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:9px}
+  .fchip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);transition:all .3s}
+  .fchip.on{color:var(--text);border-color:#1f5c40}
+  .fchip.trying{border-color:var(--warn);color:var(--warn);box-shadow:0 0 12px rgba(255,200,87,.4)}
+  .fchip.winner{border-color:var(--ok);color:#06281a;background:var(--ok);font-weight:700}
+  .fchip.failed{border-color:var(--bad);color:var(--bad);text-decoration:line-through}
+  .flowbtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+
+  .wstep{background:var(--card2);border:2px solid var(--line);border-radius:14px;padding:14px;margin:0 auto;max-width:760px;transition:all .3s}
+  .wstep.running{border-color:var(--accent);box-shadow:0 0 20px rgba(108,140,255,.35)}
+  .wstep.done{border-color:var(--ok)} .wstep.error{border-color:var(--bad)}
+  .whead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .wnum{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;font-weight:700;
+    width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
+  .whead input{flex:1;min-width:140px;font-weight:700} .whead select{width:auto;flex:none}
+  .wstep textarea{min-height:74px;margin-top:10px;font-size:14px}
+  .wout{margin-top:10px;background:#0d1430;border:1px solid var(--line);border-radius:10px;padding:12px;
+    white-space:pre-wrap;line-height:1.55;font-size:14px;display:none;max-height:340px;overflow:auto}
+  .wout.show{display:block}
+  .wstatus{font-size:12px;color:var(--muted)}
+  .iconbtn{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;
+    padding:6px 10px;cursor:pointer;font-size:13px}
+  footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🤖 Multi-AI Hub</h1>
+      <div class="sub">Many AIs connected into one place — chat, auto-route, or battle them.</div>
+    </div>
+    <div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">connecting…</span></div>
+  </header>
+
+  <div class="grid" id="providers"><div class="prov">Loading providers…</div></div>
+
+
+  <div class="panel">
+    <div style="font-weight:700;font-size:18px;text-align:center">🔀 How it works — live flow chart</div>
+    <p class="hint" style="text-align:center">Tap any box to learn it. Press <b>Run live flow test</b> and watch a real
+    question travel through every step.</p>
+    <div class="flow" id="flowChart">
+      <div class="fnode" id="flow-you"><div class="t">🧑 You</div>
+        <div class="d">This website · Claude Desktop · Cursor · Mayalu — any MCP client</div></div>
+      <div class="farrow">⬇</div>
+      <div class="fnode" id="flow-server"><div class="t">🖥️ Multi-AI server — one address</div>
+        <div class="d"><code>/</code> website &nbsp;·&nbsp; <code>/mcp</code> MCP endpoint &nbsp;·&nbsp; <code>/api</code> JSON API<br>
+        API keys stay here in <code>.env</code> — never in the browser</div></div>
+      <div class="farrow">⬇</div>
+      <div class="fnode" id="flow-router"><div class="t">🔀 Auto router — free first</div>
+        <div class="d">Tries free AIs in order. Quota finished or error? ➜ automatically tries the next one.<br>
+        Paid AIs only if you choose them.</div></div>
+      <div class="farrow">⬇</div>
+      <div class="fnode" id="flow-providers"><div class="t">🤖 AI providers</div>
+        <div class="fchips" id="flowChips"><span class="fchip">loading…</span></div></div>
+      <div class="farrow">⬇</div>
+      <div class="fnode" id="flow-answer"><div class="t">✅ Answer back to you</div>
+        <div class="d">With the winning AI + model named, e.g. <code>[groq / llama-3.3-70b]</code></div></div>
+    </div>
+    <div class="flowbtns">
+      <button class="go" id="flowLive" style="margin-top:0">▶ Run live flow test</button>
+      <button class="ghost" id="flowDemo">👀 Watch demo flow</button>
+    </div>
+    <div class="answer" id="flowStatus"></div>
+  </div>
+
+  <div class="panel">
+    <div class="tabs">
+      <button class="tab active" id="tabChat">💬 Ask AI</button>
+      <button class="tab" id="tabCompare">⚔️ Compare AIs</button>
+    </div>
+
+    <label>Your question / prompt</label>
+    <textarea id="prompt" placeholder="e.g. Explain why the sky is blue, in simple Nepali."></textarea>
+
+    <div id="chatOpts">
+      <div class="cols">
+        <div><label>Provider</label><select id="provider"></select></div>
+        <div><label>Model (optional, leave empty for default)</label>
+             <input id="model" placeholder="default model"></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px">
+        <input type="checkbox" id="allowPaid" style="width:auto">
+        Allow paid providers in Auto mode (off = free only)
+      </label>
+    </div>
+
+    <div id="compareOpts" style="display:none">
+      <label>Which AIs should answer? (none ticked = all connected free)</label>
+      <div class="checks" id="compareChecks"></div>
+    </div>
+
+    <details>
+      <summary>System instruction (optional)</summary>
+      <textarea id="system" style="min-height:60px" placeholder="e.g. Answer like a friendly teacher. Short lines."></textarea>
+    </details>
+
+    <button class="go" id="goBtn">Ask →</button>
+    <button class="ghost" id="copyBtn" style="display:none">📋 Copy answer</button>
+    <div class="answer" id="answer"></div>
+  </div>
+
+
+  <div class="panel">
+    <div style="font-weight:700;font-size:19px;text-align:center">🎬 AI Team Workflow — one question, many specialist AIs</div>
+    <p class="hint" style="text-align:center">You give one question. The <b>coordinator AI</b> reads it + your data and makes the plan,
+    then each specialist AI does its job and passes its work to the next — script ➜ scenes ➜ voice ➜ video prompts ➜ captions.
+    Change any step's AI, edit instructions, add/remove steps. Use <code>{{goal}}</code> <code>{{data}}</code>
+    <code>{{previous}}</code> <code>{{step1}}</code>… inside instructions.</p>
+
+    <label>1) Your question / goal</label>
+    <textarea id="wfGoal" style="min-height:64px" placeholder="e.g. Make a 60-second Nepali explainer video: why does the Moon follow our car?"></textarea>
+    <label>2) Your data (optional — notes, facts, links, channel rules…)</label>
+    <textarea id="wfData" style="min-height:64px" placeholder="e.g. Channel: Jigyasa, Nepali, old flat bean-head characters, hook in first 3 seconds, no hashtags."></textarea>
+
+    <div class="cols">
+      <div><label>Workflow template</label>
+        <select id="wfTemplate">
+          <option value="video">🎬 Video generation team</option>
+          <option value="explainer">🧠 Nepali explainer team (Jigyasa / Curious Brain)</option>
+          <option value="content">✍️ Research → article / post team</option>
+          <option value="blank">➕ Blank — build my own</option>
+        </select></div>
+      <div><label>&nbsp;</label>
+        <button class="ghost" id="wfLoad" style="width:100%;padding:11px">Load template</button></div>
+    </div>
+
+    <div id="wfSteps" style="margin-top:18px"></div>
+
+    <div class="flowbtns">
+      <button class="ghost" id="wfAdd">➕ Add step</button>
+      <button class="go" id="wfRun" style="margin-top:0">▶ Run whole team</button>
+      <button class="ghost" id="wfStop" style="display:none">⏹ Stop</button>
+      <button class="ghost" id="wfDownload">⬇ Download final package (.md)</button>
+    </div>
+    <div class="answer" id="wfStatus"></div>
+    <p class="hint">Honest note: text AIs here really run live. The 🎥 video step writes ready-to-paste
+    generation prompts for your video tool (Flow / Runway / etc.) and the 🎙️ audio step writes the exact
+    voice lines + delivery notes — connect a video/voice API later and those steps can render files directly.</p>
+  </div>
+
+  <div class="panel">
+    <details id="settingsBox">
+      <summary>⚙️ Connection settings (server URL &amp; token)</summary>
+      <div class="cols">
+        <div><label>Multi-AI server URL</label>
+             <input id="serverUrl" placeholder="http://localhost:8765"></div>
+        <div><label>Token (only if server was started with MCP_AUTH_TOKEN)</label>
+             <input id="token" type="password" placeholder="leave empty if none"></div>
+      </div>
+      <button class="go" id="saveSettings" style="padding:10px 20px;font-size:14px">Save &amp; reconnect</button>
+      <p class="hint">Start the server with <code>python3 server.py --http --port 8765</code>,
+      then this website, the MCP endpoint (<code>/mcp</code>) and all your AIs live at one address.
+      API keys stay in the server's <code>.env</code> — this page never sees them.</p>
+      <hr style="border-color:var(--line);margin:18px 0">
+      <label style="display:flex;gap:8px;align-items:center;font-size:15px;color:var(--text)">
+        <input type="checkbox" id="directMode" style="width:auto">
+        <b>Direct browser mode</b> — no server needed (public website mode)
+      </label>
+      <p class="hint">Paste <b>your own</b> free API key below. It is saved only in <b>this browser</b>
+      (localStorage), sent only to that AI provider, never to this website's owner.
+      Get free keys: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">Gemini</a> ·
+      <a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="color:var(--accent)">Groq</a> ·
+      <a href="https://openrouter.ai/keys" target="_blank" rel="noopener" style="color:var(--accent)">OpenRouter</a></p>
+      <div class="cols">
+        <div><label>Gemini API key (free)</label><input id="key-gemini" type="password" placeholder="AIza…"></div>
+        <div><label>Groq API key (free)</label><input id="key-groq" type="password" placeholder="gsk_…"></div>
+        <div><label>OpenRouter API key (free models)</label><input id="key-openrouter" type="password" placeholder="sk-or-…"></div>
+        <div><label>OpenAI API key (paid, optional)</label><input id="key-openai" type="password" placeholder="sk-…"></div>
+        <div><label>Anthropic Claude API key (paid, optional)</label><input id="key-anthropic" type="password" placeholder="sk-ant-…"></div>
+      </div>
+      <button class="go" id="saveDirect" style="padding:10px 20px;font-size:14px">Save my keys &amp; connect</button>
+    </details>
+  </div>
+
+  <footer>Multi-AI MCP · free-first auto-routing with fallback · paid AIs only when you choose them</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get url(){ return localStorage.getItem("mah_url") ||
+    (location.protocol.startsWith("http") ? location.origin : "http://localhost:8765"); },
+  get token(){ return localStorage.getItem("mah_token") || ""; }
+};
+let mode = "chat", providers = [];
+
+function headers(){ const h = {"Content-Type":"application/json"};
+  if (store.token) h["Authorization"] = "Bearer " + store.token; return h; }
+
+
+// ---- Direct browser mode (public website: visitor's own keys, no server) ----
+const DIRECT = {
+  gemini:     {label:"Google Gemini", free:true,  model:"gemini-2.5-flash"},
+  groq:       {label:"Groq",          free:true,  model:"llama-3.3-70b-versatile"},
+  openrouter: {label:"OpenRouter",    free:true,  model:"meta-llama/llama-3.3-70b-instruct:free"},
+  sambanova:  {label:"SambaNova",     free:true,  model:"Meta-Llama-3.3-70B-Instruct"},
+  zai:        {label:"Z.AI (GLM)",    free:true,  model:"glm-4.5-flash"},
+  nvidia:     {label:"NVIDIA NIM",    free:true,  model:"meta/llama-3.3-70b-instruct"},
+  cloudflare: {label:"Cloudflare Workers AI", free:true, model:"@cf/meta/llama-3.3-70b-instruct-fp8-fast"},
+  ollama:     {label:"Ollama (local)", free:true, model:"llama3.1"},
+  openai:     {label:"OpenAI",        free:false, model:"gpt-4o-mini"},
+  anthropic:  {label:"Anthropic Claude", free:false, model:"claude-sonnet-4-5"},
+  deepseek:   {label:"DeepSeek",      free:false, model:"deepseek-chat"}
+};
+const DIRECT_AUTO = ["gemini","groq","openrouter"];
+function directKeys(){ try{ return JSON.parse(localStorage.getItem("mah_keys")||"{}"); }catch(e){ return {}; } }
+function isDirect(){
+  const saved = localStorage.getItem("mah_mode");
+  if (saved) return saved === "direct";
+  const h = location.hostname;
+  return !(h === "localhost" || h === "127.0.0.1" || h === "");
+}
+async function directAsk(name, prompt, system, model){
+  const key = (directKeys()[name] || "").trim();
+  if (!key) throw new Error(name + ": no key saved in this browser");
+  const useModel = model || DIRECT[name].model;
+  let url, headers = {"Content-Type":"application/json"}, body;
+  if (name === "gemini"){
+    url = "https://generativelanguage.googleapis.com/v1beta/models/" + useModel + ":generateContent";
+    headers["x-goog-api-key"] = key;
+    body = {contents:[{parts:[{text:prompt}]}]};
+    if (system) body.systemInstruction = {parts:[{text:system}]};
+  } else if (name === "anthropic"){
+    url = "https://api.anthropic.com/v1/messages";
+    headers["x-api-key"] = key;
+    headers["anthropic-version"] = "2023-06-01";
+    headers["anthropic-dangerous-direct-browser-access"] = "true";
+    body = {model:useModel, max_tokens:4096, messages:[{role:"user",content:prompt}]};
+    if (system) body.system = system;
+  } else {
+    const bases = {groq:"https://api.groq.com/openai/v1",
+                   openrouter:"https://openrouter.ai/api/v1",
+                   openai:"https://api.openai.com/v1"};
+    if (!bases[name]) throw new Error(name + " is not available in direct browser mode — use your own Multi-AI server for it");
+    url = bases[name] + "/chat/completions";
+    headers["Authorization"] = "Bearer " + key;
+    const msgs = [];
+    if (system) msgs.push({role:"system",content:system});
+    msgs.push({role:"user",content:prompt});
+    body = {model:useModel, messages:msgs};
+  }
+  let r;
+  try{ r = await fetch(url, {method:"POST", headers, body:JSON.stringify(body)}); }
+  catch(e){ throw new Error(name + ": browser could not reach the provider (network/CORS). Gemini and OpenRouter work best in direct mode."); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(name + " HTTP " + r.status + ": " +
+    ((data.error && (data.error.message || data.error)) || JSON.stringify(data).slice(0,200)));
+  let text = "";
+  if (name === "gemini")
+    text = ((data.candidates||[])[0]?.content?.parts || []).map(x => x.text||"").join("");
+  else if (name === "anthropic")
+    text = (data.content||[]).filter(b => b.type==="text").map(b => b.text).join("");
+  else
+    text = data.choices?.[0]?.message?.content || "";
+  if (!text.trim()) throw new Error(name + " returned an empty answer");
+  return {name, model:useModel, text:text.trim()};
+}
+async function directApi(path, opts){
+  const body = opts && opts.body ? JSON.parse(opts.body) : {};
+  if (path === "/api/providers"){
+    const keys = directKeys();
+    return {providers: Object.entries(DIRECT).map(([name,p]) => ({
+      name, label:p.label, free:p.free, model:p.model,
+      connected: !!(keys[name]||"").trim() }))};
+  }
+  if (path === "/api/chat"){
+    const provider = (body.provider || "auto").toLowerCase();
+    if (provider !== "auto"){
+      const a = await directAsk(provider, body.prompt, body.system||"", body.model||"");
+      return {ok:true, text:"[" + a.name + " / " + a.model + "]\n\n" + a.text};
+    }
+    let order = DIRECT_AUTO.filter(n => (directKeys()[n]||"").trim());
+    if (body.allow_paid) order = order.concat(
+      ["openai","anthropic"].filter(n => (directKeys()[n]||"").trim()));
+    if (!order.length)
+      throw new Error("No AI key saved yet. Open ⚙️ Connection settings, paste a free Gemini / Groq / OpenRouter key, and press Save my keys.");
+    const errors = [];
+    for (const name of order){
+      try{
+        const a = await directAsk(name, body.prompt, body.system||"", "");
+        return {ok:true, text:"[" + a.name + " / " + a.model + "]" +
+          (errors.length ? " (fallback after: " + errors.join("; ") + ")" : "") +
+          "\n\n" + a.text};
+      }catch(e){ errors.push(e.message); }
+    }
+    throw new Error("All connected providers failed:\n- " + errors.join("\n- "));
+  }
+  if (path === "/api/compare"){
+    let wanted = body.providers && body.providers.length ? body.providers
+      : DIRECT_AUTO.filter(n => (directKeys()[n]||"").trim());
+    if (!wanted.length) throw new Error("No AI key saved yet — add a free key in ⚙️ Connection settings.");
+    const parts = await Promise.all(wanted.slice(0,6).map(async name => {
+      try{
+        const a = await directAsk(name, body.prompt, body.system||"", "");
+        return "## " + a.name + " / " + a.model + "\n\n" + a.text;
+      }catch(e){ return "## " + name + "\n\n(failed: " + e.message + ")"; }
+    }));
+    return {ok:true, text:parts.join("\n\n---\n\n")};
+  }
+  throw new Error("not available in direct mode: " + path);
+}
+
+async function api(path, opts){
+  if (isDirect()) return directApi(path, opts);
+  const r = await fetch(store.url.replace(/\/$/,"") + path,
+    Object.assign({headers: headers()}, opts || {}));
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+
+function setStatus(ok, text){
+  $("statusDot").className = "dot " + (ok ? "ok" : "bad");
+  $("statusText").textContent = text;
+}
+
+async function loadProviders(){
+  try{
+    const data = await api("/api/providers");
+    providers = data.providers;
+    const on = providers.filter(p => p.connected);
+    setStatus(true, on.length + " AI(s) connected · " + (isDirect() ? "direct browser mode" : store.url));
+    $("providers").innerHTML = providers.map(p => `
+      <div class="prov">
+        <div class="name">${p.label}</div>
+        <div class="model">${p.model}</div>
+        <div class="row">
+          <span class="badge ${p.free ? "free" : "paid"}">${p.free ? "FREE" : "PAID"}</span>
+          <span class="badge ${p.connected ? "on" : ""}">${p.connected ? "● connected" : "○ no key"}</span>
+        </div>
+      </div>`).join("");
+    $("provider").innerHTML =
+      `<option value="auto">✨ Auto — free first, auto-fallback</option>` +
+      providers.map(p => `<option value="${p.name}" ${p.connected ? "" : "disabled"}>
+        ${p.label}${p.connected ? "" : " (no key)"}</option>`).join("");
+    renderFlowChips();
+    if (!wfRunning) { collectWorkflow(); renderWorkflow(); }
+    $("compareChecks").innerHTML = providers.filter(p => p.connected).map(p => `
+      <label class="check"><input type="checkbox" value="${p.name}"> ${p.label}</label>`).join("")
+      || `<span class="hint">No AI connected yet — add a free key to the server's .env and restart it.</span>`;
+  }catch(e){
+    setStatus(false, "server not reachable");
+    $("providers").innerHTML = `<div class="prov" style="grid-column:1/-1">
+      ⚠️ Cannot reach the Multi-AI server at <b>${store.url}</b>.<br>
+      <span class="hint">Start it: <code>python3 server.py --http --port 8765</code>
+      — or fix the URL/token in ⚙️ Connection settings below. (${e.message})</span></div>`;
+    $("settingsBox").open = true;
+  }
+}
+
+function showAnswer(text, isErr){
+  const a = $("answer");
+  a.textContent = text;
+  a.className = "answer show" + (isErr ? " err" : "");
+  $("copyBtn").style.display = isErr ? "none" : "inline-block";
+}
+
+$("tabChat").onclick = () => setMode("chat");
+$("tabCompare").onclick = () => setMode("compare");
+function setMode(m){
+  mode = m;
+  $("tabChat").classList.toggle("active", m === "chat");
+  $("tabCompare").classList.toggle("active", m === "compare");
+  $("chatOpts").style.display = m === "chat" ? "" : "none";
+  $("compareOpts").style.display = m === "compare" ? "" : "none";
+  $("goBtn").textContent = m === "chat" ? "Ask →" : "⚔️ Battle →";
+}
+
+$("goBtn").onclick = async () => {
+  const prompt = $("prompt").value.trim();
+  if (!prompt) return showAnswer("Write a question first 🙂", true);
+  $("goBtn").disabled = true;
+  $("goBtn").textContent = "Thinking…";
+  resetFlow(); setFlow("flow-you","done"); setFlow("flow-server","done");
+  setFlow("flow-router","done"); setFlow("flow-providers","active");
+  try{
+    let data;
+    if (mode === "chat"){
+      data = await api("/api/chat", {method:"POST", body: JSON.stringify({
+        prompt, provider: $("provider").value, model: $("model").value.trim(),
+        system: $("system").value.trim(), allow_paid: $("allowPaid").checked })});
+    } else {
+      const picked = [...document.querySelectorAll("#compareChecks input:checked")]
+        .map(c => c.value);
+      data = await api("/api/compare", {method:"POST", body: JSON.stringify({
+        prompt, providers: picked, system: $("system").value.trim() })});
+    }
+    setFlow("flow-providers","done"); setFlow("flow-answer","done");
+    showAnswer(data.text, false);
+  }catch(e){ showAnswer("Error: " + e.message, true); }
+  $("goBtn").disabled = false;
+  setMode(mode);
+};
+
+$("prompt").addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("goBtn").click();
+});
+$("copyBtn").onclick = () => navigator.clipboard.writeText($("answer").textContent);
+$("saveSettings").onclick = () => {
+  localStorage.setItem("mah_url", $("serverUrl").value.trim());
+  localStorage.setItem("mah_token", $("token").value.trim());
+  loadProviders();
+};
+
+// ---- Working flow chart ----
+const FLOW_INFO = {
+  "flow-you": "You ask from one place — this website, or any MCP client like Claude Desktop, Cursor or Mayalu. You never set up each AI separately in every app.",
+  "flow-server": "Your Multi-AI server is the one address everything connects to. It holds the API keys in .env, so no app or website ever sees them.",
+  "flow-router": "Auto mode tries free providers in order (Gemini → Groq → OpenRouter → …). If one is out of quota or errors, it falls back to the next automatically. Paid providers are skipped unless you allow them.",
+  "flow-providers": "Every AI behind the server. Green outline = key connected. During a live test the AI that answers lights up green; one that fails is crossed out in red.",
+  "flow-answer": "The answer returns with the winning provider and model named, so you always know which AI replied."
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function setFlow(id, state){
+  const el = $(id); if (!el) return;
+  el.classList.remove("active","done","error");
+  if (state) el.classList.add(state);
+}
+function resetFlow(){
+  ["flow-you","flow-server","flow-router","flow-providers","flow-answer"]
+    .forEach(id => setFlow(id, ""));
+  document.querySelectorAll(".fchip").forEach(c =>
+    c.classList.remove("trying","winner","failed"));
+}
+function flowSay(text, isErr){
+  const a = $("flowStatus");
+  a.textContent = text;
+  a.className = "answer show" + (isErr ? " err" : "");
+}
+function renderFlowChips(){
+  $("flowChips").innerHTML = providers.map(p =>
+    `<span class="fchip ${p.connected ? "on" : ""}" id="chip-${p.name}">${p.label}</span>`).join("");
+}
+Object.keys(FLOW_INFO).forEach(id => {
+  document.addEventListener("click", e => {
+    if (e.target.closest("#" + id)) flowSay(FLOW_INFO[id], false);
+  });
+});
+
+async function runFlow(demo){
+  resetFlow();
+  $("flowLive").disabled = $("flowDemo").disabled = true;
+  const t0 = Date.now();
+  try{
+    setFlow("flow-you","active");
+    flowSay((demo ? "👀 DEMO — " : "▶ LIVE — ") + "1/5 You send a question…", false);
+    await sleep(demo ? 800 : 350);
+    setFlow("flow-you","done"); setFlow("flow-server","active");
+    flowSay("2/5 " + (isDirect() ? "Direct browser mode — your key, straight to the AI…" : "Reaching your Multi-AI server at " + store.url + " …"), false);
+    if (demo) await sleep(800); else await loadProviders();
+    renderFlowChips();
+    if (!wfRunning) { collectWorkflow(); renderWorkflow(); }
+    const connected = providers.filter(p => p.connected);
+    if (!demo && !connected.length)
+      throw Object.assign(new Error("Server is running, but no AI key is connected yet. Add a free Gemini or Groq key to .env and restart the server — or press Watch demo flow."),
+        {node:"flow-server"});
+    setFlow("flow-server","done"); setFlow("flow-router","active");
+    flowSay("3/5 Auto router picks free-first: " +
+      (connected.filter(p=>p.free).map(p=>p.name).join(" → ") || "gemini → groq → openrouter") + " …", false);
+    await sleep(demo ? 900 : 350);
+    setFlow("flow-router","done"); setFlow("flow-providers","active");
+    flowSay("4/5 Asking the AI… (fallback happens here if quota ends)", false);
+    let winner = "", answerText = "";
+    if (demo){
+      const chips = connected.length ? connected : providers.slice(0,3);
+      const first = $("chip-" + chips[0].name), second = $("chip-" + (chips[1]||chips[0]).name);
+      if (first) first.classList.add("trying");
+      await sleep(900);
+      if (first && second && first !== second){
+        first.classList.remove("trying"); first.classList.add("failed");
+        flowSay("4/5 Demo: " + chips[0].label + " quota finished ➜ router falls back automatically…", false);
+        second.classList.add("trying"); await sleep(900);
+        second.classList.remove("trying"); second.classList.add("winner");
+        winner = chips[1].label;
+      } else if (first){
+        first.classList.remove("trying"); first.classList.add("winner");
+        winner = chips[0].label;
+      }
+      answerText = "Demo answer — connect a free key and run the live test for a real one.";
+    } else {
+      const data = await api("/api/chat", {method:"POST", body: JSON.stringify({
+        prompt: "Say hello in one short friendly line.", provider: "auto"})});
+      answerText = data.text;
+      const m = answerText.match(/^\[([a-z0-9_-]+)\s*\//i);
+      if (m){
+        winner = m[1];
+        const chip = $("chip-" + winner);
+        if (chip) chip.classList.add("winner");
+        const fb = answerText.match(/fallback after: ([^)]+)\)/);
+        if (fb) fb[1].split(";").forEach(part => {
+          const c = $("chip-" + part.trim().split(":")[0]);
+          if (c) c.classList.add("failed");
+        });
+      }
+    }
+    setFlow("flow-providers","done"); setFlow("flow-answer","active");
+    await sleep(450); setFlow("flow-answer","done");
+    flowSay("✅ 5/5 Done in " + ((Date.now()-t0)/1000).toFixed(1) + "s" +
+      (winner ? " — answered by " + winner : "") + "\n\n" + answerText, false);
+  }catch(e){
+    setFlow(e.node || "flow-server", "error");
+    flowSay("❌ Flow stopped here: " + e.message +
+      "\n\nStart the server with:  python3 server.py --http --port 8765", true);
+  }
+  $("flowLive").disabled = $("flowDemo").disabled = false;
+}
+$("flowLive").onclick = () => runFlow(false);
+$("flowDemo").onclick = () => runFlow(true);
+
+
+// ---- AI Team Workflow (coordinator -> specialists, output feeds next) ----
+const WF_TEMPLATES = {
+  video: [
+    ["🧠 Coordinator — read question + data, make plan", "auto",
+     "You are the coordinator AI. Read the user's goal and data, then write a short production plan: audience, format, length, tone, and exactly what each specialist (script, scenes, voice, video, captions) must produce.\n\nGOAL:\n{{goal}}\n\nUSER DATA:\n{{data}}"],
+    ["✍️ Script writer AI", "auto",
+     "You are a script writer. Following this plan, write the full spoken script. Strong hook in the first 3 seconds, simple words, one idea per line, loopable ending.\n\nPLAN:\n{{previous}}\n\nGOAL:\n{{goal}}"],
+    ["🎬 Scene / storyboard AI", "auto",
+     "You are a storyboard artist. Turn this script into numbered scenes: time range, visual, character action, camera move, on-screen text. One connected world, nothing static.\n\nSCRIPT:\n{{previous}}"],
+    ["🎙️ Audio / voice AI", "auto",
+     "You are a voice director. From this storyboard + script, output the exact voice lines per speaker (different voice per character), emotion/delivery note per line, and sparse sound effects list. No continuous background music.\n\nSTORYBOARD:\n{{previous}}\n\nSCRIPT:\n{{step2}}"],
+    ["🎥 Video generation AI (prompts)", "auto",
+     "You are a video-generation prompt engineer. For each scene below, write one ready-to-paste video generation prompt (subject, action, setting, camera, style, duration, aspect ratio 9:16, negative prompt). Keep character identity identical in every prompt.\n\nSTORYBOARD:\n{{step3}}"],
+    ["🏷️ Captions, title & SEO AI", "auto",
+     "Write: 5 title options (short, curiosity gap), the caption/description, on-screen caption lines timed to the script, and tags. No hashtags in the title.\n\nSCRIPT:\n{{step2}}\n\nGOAL:\n{{goal}}"],
+    ["✅ Final checker AI — package it", "auto",
+     "You are the final checker. Review the plan, script, storyboard, voice lines, video prompts and titles below. Fix weak spots, then output the final production package in order, ready to produce. Flag anything missing.\n\nPLAN:\n{{step1}}\n\nSCRIPT:\n{{step2}}\n\nSTORYBOARD:\n{{step3}}\n\nVOICE:\n{{step4}}\n\nVIDEO PROMPTS:\n{{step5}}\n\nTITLES/CAPTIONS:\n{{step6}}"]
+  ],
+  explainer: [
+    ["🧠 Coordinator — topic + facts check", "auto",
+     "Coordinator: read the goal + data. State the one paradox/question, the verified facts we may use, what we must NOT claim, and the plan for script/voice/scenes/title.\n\nGOAL:\n{{goal}}\n\nDATA:\n{{data}}"],
+    ["✍️ Nepali script AI", "auto",
+     "Write the full Nepali explainer script (55-67 seconds spoken): paradox hook first line (7-9 words), rival doubt, escalating story, mechanism revealed near 70%, loopable payoff. Write every number as Nepali words in Devanagari.\n\nPLAN:\n{{previous}}"],
+    ["🎬 Storyboard AI — locked characters", "auto",
+     "Storyboard this script frame by frame for old flat bean-head locked characters (same identity, costume-swap per role): time, visual, action, camera, prop sync. 0-2 hard cuts, final frame rhymes with first.\n\nSCRIPT:\n{{previous}}"],
+    ["🎙️ Voice lines AI — multi-voice", "auto",
+     "Split the script into exact voice lines per character (each character a different natural voice, never chipmunk), with delivery notes and sparse literal SFX. No continuous music.\n\nSCRIPT:\n{{step2}}"],
+    ["🏷️ Title + SEO AI", "auto",
+     "Give 5 short paradox titles, description, and tags for this explainer. No hashtags in title.\n\nSCRIPT:\n{{step2}}"],
+    ["✅ Inspector AI — score /100", "auto",
+     "Inspect this package like a strict inspector: hook, facts, characters, voice, captions, title. Score /100, list fixes, then give the corrected final package. Below 90 = say what must be rebuilt.\n\nSCRIPT:\n{{step2}}\n\nSTORYBOARD:\n{{step3}}\n\nVOICE:\n{{step4}}\n\nTITLE:\n{{step5}}"]
+  ],
+  content: [
+    ["🧠 Coordinator — understand + outline", "auto",
+     "Coordinator: read goal + data, define audience and angle, and write the outline each specialist will follow.\n\nGOAL:\n{{goal}}\n\nDATA:\n{{data}}"],
+    ["🔎 Research AI", "auto",
+     "Research notes for this outline: key facts, examples, common myths vs reality. Mark anything uncertain as UNVERIFIED.\n\nOUTLINE:\n{{previous}}"],
+    ["✍️ Writer AI", "auto",
+     "Write the full piece from the outline + research. Clear, human, no fluff.\n\nOUTLINE:\n{{step1}}\n\nRESEARCH:\n{{previous}}"],
+    ["✂️ Editor AI", "auto",
+     "Edit this draft: tighten, fix flow, stronger opening and ending. Return the final version plus a 3-line summary of changes.\n\nDRAFT:\n{{previous}}"]
+  ],
+  blank: [
+    ["🧠 Coordinator", "auto", "Read the goal and data, make a plan.\n\nGOAL:\n{{goal}}\n\nDATA:\n{{data}}"],
+    ["🤖 Specialist 1", "auto", "Do your part using the plan:\n\n{{previous}}"]
+  ]
+};
+let wfSteps = [], wfOutputs = [], wfRunning = false, wfStopFlag = false;
+
+function wfProviderOptions(selected){
+  const opts = [`<option value="auto">✨ Auto</option>`].concat(
+    providers.map(p => `<option value="${p.name}" ${p.connected ? "" : "disabled"}>${p.label}${p.connected ? "" : " (no key)"}</option>`));
+  return opts.join("").replace(`value="${selected}"`, `value="${selected}" selected`);
+}
+function renderWorkflow(){
+  $("wfSteps").innerHTML = wfSteps.map((st, i) => `
+    ${i ? '<div class="farrow" style="text-align:center">⬇</div>' : ""}
+    <div class="wstep" id="wstep-${i}">
+      <div class="whead">
+        <span class="wnum">${i+1}</span>
+        <input id="wf-name-${i}" value="${st.name.replace(/"/g,"&quot;")}">
+        <select id="wf-prov-${i}">${wfProviderOptions(st.provider)}</select>
+        <button class="iconbtn" data-wf="up" data-i="${i}" title="Move up">↑</button>
+        <button class="iconbtn" data-wf="down" data-i="${i}" title="Move down">↓</button>
+        <button class="iconbtn" data-wf="del" data-i="${i}" title="Delete step">✕</button>
+      </div>
+      <textarea id="wf-prompt-${i}">${st.prompt.replace(/</g,"&lt;")}</textarea>
+      <div class="wstatus" id="wf-status-${i}"></div>
+      <div class="wout" id="wf-out-${i}"></div>
+    </div>`).join("");
+  document.querySelectorAll("[data-wf]").forEach(btn => btn.onclick = () => {
+    collectWorkflow();
+    const i = +btn.dataset.i, act = btn.dataset.wf;
+    if (act === "del") wfSteps.splice(i, 1);
+    if (act === "up" && i > 0) [wfSteps[i-1], wfSteps[i]] = [wfSteps[i], wfSteps[i-1]];
+    if (act === "down" && i < wfSteps.length-1) [wfSteps[i+1], wfSteps[i]] = [wfSteps[i], wfSteps[i+1]];
+    renderWorkflow(); saveWorkflow();
+  });
+}
+function collectWorkflow(){
+  wfSteps = wfSteps.map((st, i) => ({
+    name: ($("wf-name-"+i) || {}).value || st.name,
+    provider: ($("wf-prov-"+i) || {}).value || st.provider,
+    prompt: ($("wf-prompt-"+i) || {}).value || st.prompt
+  }));
+}
+function saveWorkflow(){
+  collectWorkflow();
+  localStorage.setItem("mah_workflow", JSON.stringify(
+    {goal: $("wfGoal").value, data: $("wfData").value, steps: wfSteps}));
+}
+function loadTemplate(key){
+  wfSteps = (WF_TEMPLATES[key] || WF_TEMPLATES.video)
+    .map(([name, provider, prompt]) => ({name, provider, prompt}));
+  wfOutputs = [];
+  renderWorkflow(); saveWorkflow();
+}
+function fillTemplate(text, i){
+  let out = text
+    .replaceAll("{{goal}}", $("wfGoal").value.trim())
+    .replaceAll("{{data}}", $("wfData").value.trim() || "(none)")
+    .replaceAll("{{previous}}", wfOutputs[i-1] || "(nothing yet)");
+  wfOutputs.forEach((o, j) => out = out.replaceAll("{{step"+(j+1)+"}}", o || ""));
+  return out;
+}
+async function runWorkflow(){
+  collectWorkflow(); saveWorkflow();
+  if (!$("wfGoal").value.trim()) return wfSay("Write your question / goal first 🙂", true);
+  if (!wfSteps.length) return wfSay("Add at least one step.", true);
+  wfRunning = true; wfStopFlag = false; wfOutputs = [];
+  $("wfRun").disabled = true; $("wfStop").style.display = "";
+  const t0 = Date.now();
+  for (let i = 0; i < wfSteps.length; i++){
+    if (wfStopFlag){ wfSay("⏹ Stopped before step " + (i+1) + ". Finished steps keep their outputs.", true); break; }
+    const card = $("wstep-"+i);
+    card.classList.remove("done","error"); card.classList.add("running");
+    card.scrollIntoView({behavior:"smooth", block:"center"});
+    $("wf-status-"+i).textContent = "⏳ working…";
+    wfSay(`▶ Step ${i+1}/${wfSteps.length}: ${wfSteps[i].name}`, false);
+    try{
+      const data = await api("/api/chat", {method:"POST", body: JSON.stringify({
+        prompt: fillTemplate(wfSteps[i].prompt, i),
+        provider: wfSteps[i].provider })});
+      wfOutputs[i] = data.text;
+      const out = $("wf-out-"+i);
+      out.textContent = data.text; out.classList.add("show");
+      const m = data.text.match(/^\[([^\]]+)\]/);
+      $("wf-status-"+i).textContent = "✅ done" + (m ? " by " + m[1] : "");
+      card.classList.remove("running"); card.classList.add("done");
+    }catch(e){
+      card.classList.remove("running"); card.classList.add("error");
+      $("wf-status-"+i).textContent = "❌ " + e.message;
+      wfSay(`❌ Team stopped at step ${i+1} (${wfSteps[i].name}): ${e.message}\nFix it (server running? key connected?) and press Run again — earlier outputs are kept above.`, true);
+      wfRunning = false; $("wfRun").disabled = false; $("wfStop").style.display = "none";
+      return;
+    }
+  }
+  if (!wfStopFlag)
+    wfSay(`🎉 Whole team finished in ${((Date.now()-t0)/1000).toFixed(1)}s — ${wfSteps.length} steps. Download the final package below.`, false);
+  wfRunning = false; $("wfRun").disabled = false; $("wfStop").style.display = "none";
+}
+function wfSay(text, isErr){
+  const a = $("wfStatus");
+  a.textContent = text;
+  a.className = "answer show" + (isErr ? " err" : "");
+}
+$("wfLoad").onclick = () => loadTemplate($("wfTemplate").value);
+$("wfAdd").onclick = () => { collectWorkflow();
+  wfSteps.push({name:"🤖 New specialist AI", provider:"auto",
+    prompt:"Do your part using the previous step:\n\n{{previous}}"});
+  renderWorkflow(); saveWorkflow(); };
+$("wfRun").onclick = runWorkflow;
+$("wfStop").onclick = () => { wfStopFlag = true; };
+$("wfDownload").onclick = () => {
+  collectWorkflow();
+  const md = "# AI Team Workflow\n\n## Goal\n" + $("wfGoal").value +
+    "\n\n## User data\n" + ($("wfData").value || "(none)") + "\n" +
+    wfSteps.map((st, i) => `\n## Step ${i+1}: ${st.name} (${st.provider})\n\n` +
+      (wfOutputs[i] || "_(not run yet)_") + "\n").join("");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([md], {type:"text/markdown"}));
+  a.download = "ai-team-package.md"; a.click();
+  URL.revokeObjectURL(a.href);
+};
+["wfGoal","wfData"].forEach(id => $(id).addEventListener("change", saveWorkflow));
+(function initWorkflow(){
+  try{
+    const saved = JSON.parse(localStorage.getItem("mah_workflow") || "null");
+    if (saved && saved.steps && saved.steps.length){
+      $("wfGoal").value = saved.goal || ""; $("wfData").value = saved.data || "";
+      wfSteps = saved.steps; renderWorkflow(); return;
+    }
+  }catch(e){}
+  loadTemplate("video");
+})();
+
+$("saveDirect").onclick = () => {
+  const keys = {};
+  ["gemini","groq","openrouter","openai","anthropic"].forEach(n => {
+    const v = $("key-"+n).value.trim(); if (v) keys[n] = v;
+  });
+  localStorage.setItem("mah_keys", JSON.stringify(keys));
+  localStorage.setItem("mah_mode", $("directMode").checked ? "direct" : "server");
+  loadProviders();
+};
+$("directMode").onchange = () => {
+  localStorage.setItem("mah_mode", $("directMode").checked ? "direct" : "server");
+  loadProviders();
+};
+(function initDirect(){
+  $("directMode").checked = isDirect();
+  const keys = directKeys();
+  ["gemini","groq","openrouter","openai","anthropic"].forEach(n => {
+    if (keys[n]) $("key-"+n).value = keys[n];
+  });
+  if (isDirect() && !Object.keys(keys).length) $("settingsBox").open = true;
+})();
+$("serverUrl").value = store.url;
+$("token").value = store.token;
+loadProviders();
+</script>
+</body>
+</html>
